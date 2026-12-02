@@ -50,6 +50,22 @@
       "bytes": 211244
     },
     {
+      "file": "04-sarcasm_jon_wry_temp0_3.wav",
+      "number": 4,
+      "slug": "sarcasm",
+      "voice": "jon",
+      "style": "wry",
+      "pace": "natural",
+      "lang": "auto",
+      "temperature": 0.3,
+      "seed": 0,
+      "text": "Oh, wonderful. <sigh> Another meeting that could have been an email.",
+      "audio_seconds": 5.52,
+      "generation_seconds": 19.45,
+      "wall_seconds": 19.46,
+      "bytes": 265004
+    },
+    {
       "file": "04-sarcasm_jon_wry.wav",
       "number": 4,
       "slug": "sarcasm",
@@ -64,6 +80,22 @@
       "generation_seconds": 21.45,
       "wall_seconds": 21.46,
       "bytes": 249644
+    },
+    {
+      "file": "04-sarcasm_jon_wry_temp0_8.wav",
+      "number": 4,
+      "slug": "sarcasm",
+      "voice": "jon",
+      "style": "wry",
+      "pace": "natural",
+      "lang": "auto",
+      "temperature": 0.8,
+      "seed": 0,
+      "text": "Oh, wonderful. <sigh> Another meeting that could have been an email.",
+      "audio_seconds": 4.96,
+      "generation_seconds": 17.86,
+      "wall_seconds": 17.86,
+      "bytes": 238124
     },
     {
       "file": "05-whisper_maya_whispering.wav",
@@ -226,36 +258,20 @@
       "bytes": 253484
     },
     {
-      "file": "04-sarcasm_jon_wry_temp0_3.wav",
-      "number": 4,
-      "slug": "sarcasm",
-      "voice": "jon",
-      "style": "wry",
+      "file": "15-mixed-hindi-english_aliya_cheerful.wav",
+      "number": 15,
+      "slug": "mixed-hindi-english",
+      "voice": "aliya",
+      "style": "cheerful",
       "pace": "natural",
       "lang": "auto",
-      "temperature": 0.3,
+      "temperature": 0.5,
       "seed": 0,
-      "text": "Oh, wonderful. <sigh> Another meeting that could have been an email.",
-      "audio_seconds": 5.52,
-      "generation_seconds": 19.45,
-      "wall_seconds": 19.46,
-      "bytes": 265004
-    },
-    {
-      "file": "04-sarcasm_jon_wry_temp0_8.wav",
-      "number": 4,
-      "slug": "sarcasm",
-      "voice": "jon",
-      "style": "wry",
-      "pace": "natural",
-      "lang": "auto",
-      "temperature": 0.8,
-      "seed": 0,
-      "text": "Oh, wonderful. <sigh> Another meeting that could have been an email.",
-      "audio_seconds": 4.96,
-      "generation_seconds": 17.86,
-      "wall_seconds": 17.86,
-      "bytes": 238124
+      "text": "Okay, you won't believe what just happened! <laugh> आज सुबह मैंने अपनी पहली नौकरी की चिट्ठी खोली, और मेरे हाथ काँप रहे थे। I read it three times, just to be sure. <short pause> उन्होंने मुझे चुन लिया, सच में चुन लिया! I'm so happy right now. मैं शब्दों में बता ही नहीं सकता।",
+      "audio_seconds": 22.38,
+      "generation_seconds": 71.73,
+      "wall_seconds": 71.74,
+      "bytes": 1074284
     }
   ]
 }

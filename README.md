@@ -15,8 +15,11 @@ running privately on your machine with ONNX Runtime (CPU).
 
 ```
 libraTTS/
-├── api.sh          # start the API
-├── web.sh          # start the web UI
+├── run.py           # cross-platform launcher: api | web | test
+├── setup.sh         # Linux/macOS setup: venv + packages + model + test takes
+├── setup.bat        # Windows setup
+├── api.sh / api.bat # start the API
+├── web.sh / web.bat # start the web UI
 ├── api/
 │   └── server.py   # FastAPI app + model singleton
 ├── web/
@@ -25,9 +28,9 @@ libraTTS/
 │   ├── app.js
 │   └── serve.py    # static server with no-cache headers
 ├── test/
-│   ├── generate.py # generates the sample takes below
+│   ├── generate.py # renders the sample takes through the API
 │   └── *.wav       # rendered test scripts
-└── venv/           # Python environment (already created)
+└── venv/           # Python environment (created by setup)
 ```
 
 ## Requirements
@@ -38,9 +41,29 @@ libraTTS/
 
 ## Setup
 
-Already done in this folder: Python venv with `libra-tts[onnx,ja]`, `fastapi` and `uvicorn`.
+The setup script creates the virtual environment, installs everything, downloads
+the model and renders the test takes.
 
-To recreate it from scratch:
+| Platform | Command |
+| --- | --- |
+| Linux / macOS | `./setup.sh` |
+| Windows | `setup.bat` |
+
+The script:
+
+1. creates `venv/`,
+2. installs `libra-tts[onnx,ja]`, `fastapi` and `uvicorn`,
+3. downloads the ONNX model (1–2 GB, once) into `~/.cache/huggingface/hub` and
+   prints the available voices, languages, styles and tags,
+4. starts the API, waits for `/api/health` to report **ready** and renders the
+   17 test takes through `/api/synthesize` — so a successful setup also proves
+   the API works.
+
+Useful flags: `--skip-model` (skip the download, it happens on the first API
+start) and `--skip-tests` (skip the test takes). Rendering all takes takes
+about 8 minutes on a 4-core CPU.
+
+To do the steps by hand:
 
 ```bash
 python3 -m venv venv
@@ -60,6 +83,17 @@ Use two terminals from this folder:
 
 # terminal 2 — static web UI
 ./web.sh
+```
+
+On Windows use `api.bat` / `web.bat`. The `.sh` scripts run unchanged on Linux
+and macOS (bash 3.2+, the version macOS ships); the `.bat` files are the
+Windows equivalents. Both are thin wrappers around `run.py`, so the same code
+path runs everywhere:
+
+```bash
+venv/bin/python run.py api     # API  → http://127.0.0.1:8000
+venv/bin/python run.py web     # web  → http://127.0.0.1:8080
+venv/bin/python run.py test    # boot the API, check it, render the test takes
 ```
 
 Open <http://127.0.0.1:8080>.
@@ -200,6 +234,39 @@ On a 4-core CPU a sentence takes roughly 5–7 s to synthesize, so the first
 sentence is audible after about that long and the rest follows sentence by
 sentence. Requests are serialized: one synthesis at a time per server.
 
+## Mixing languages in one script
+
+Keep `lang` on **`auto`** (the default). The API splits the script into
+sentences, detects the script of each sentence, and synthesizes every language
+run separately — so **each language is spoken in its own accent** (Hindi
+sentences with Hindi pronunciation, English with English, Mandarin with
+Mandarin) while the voice character stays the same.
+
+```json
+{
+  "text": "Okay, you won't believe what just happened! <laugh> आज सुबह मैंने अपनी पहली नौकरी की चिट्ठी खोली, और मेरे हाथ काँप रहे थे। I read it three times, just to be sure. <short pause> उन्होंने मुझे चुन लिया, सच में चुन लिया! I'm so happy right now. मैं शब्दों में बता ही नहीं सकता।",
+  "voice": "aliya",
+  "style": "cheerful",
+  "lang": "auto"
+}
+```
+
+Rules:
+
+- Switch language **between** sentences — one language per sentence. Mixing
+  inside a sentence (`"आज I got the job."`) is read as one language and comes
+  out wrong.
+- Never force `lang="en"` (or any other code) on a mixed script: it applies to
+  every sentence and mispronounces the foreign parts.
+- Keep the punctuation — it is what tells the model where the switch is. A tag
+  may sit next to a switch (`<short pause> उन्होंने मुझे चुन लिया`).
+- Auto-detection is by script: Devanagari → Hindi, Han → Chinese, Kana →
+  Japanese, Hangul → Korean, Cyrillic → Russian, Arabic → Arabic/Urdu,
+  Bengali → Bengali, Gurmukhi → Punjabi, Latin letters → English.
+- Latin-script languages (de, fr, es, it, pt, id) cannot be detected
+  automatically — send those as their own request with an explicit `lang`.
+- Sample take: `test/15-mixed-hindi-english_aliya_cheerful.wav`.
+
 ## Prompt guide (built into the UI)
 
 Click **Prompt guide** in the header. A dialog opens with a complete, copyable
@@ -210,9 +277,12 @@ reference containing:
 - All 8 voices with character notes (e.g. `nina` warm narrator, `jon` dry and
   characterful, `omar` rich and resonant)
 - All 12 styles with the emotion each conveys, plus which pace pairs with them
-- All 16 languages
+- All 16 languages, with the script that auto-detects each one
 - All 22 inline tags with what each sounds like (`<gasp>`, `<long pause>`, `<sob>` …)
 - A recipe for getting the best output (emotion → style, temperature/seed guidance)
+- How to mix languages in one script (keep `lang="auto"`, one language per
+  sentence, each with its own accent) — with a worked English/Hindi example
+- The streaming API: `POST /api/stream`, the chunk modes and curl/Python/JS examples
 - Your **current** voice/style/pace/language selection and draft text
 - A ready-to-run `curl` command and Python snippet targeting your API URL
 
@@ -266,14 +336,22 @@ so only do this on a trusted network.
 
 ## Test takes
 
-`test/` holds 16 rendered takes (14 scripts plus two temperature variants of
+`test/` holds 17 rendered takes (15 scripts plus two temperature variants of
 the sarcasm script) generated with seed `0`. Each file is named
 `<number>-<slug>_<voice>_<style>[_<pace>][_temp].wav`; `test/manifest.json` and
 `test/README.md` list the exact settings, durations and generation times.
 
+They are rendered **through the API**, so a successful run also proves the
+server works:
+
 ```bash
-venv/bin/python test/generate.py     # re-render every take (API must be running)
+venv/bin/python run.py test        # boots the API if needed, pings it, renders all
+venv/bin/python run.py test 15     # only take 15 (and refreshes the manifest)
+venv/bin/python test/generate.py   # only works with an API that is already running
 ```
+
+The generator first pings `/api/health`; it refuses to run unless the API
+answers `ready`. Add `--wait 300` to wait for the model to finish loading.
 
 ## License
 

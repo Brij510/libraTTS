@@ -1,10 +1,15 @@
 """Generate the test scripts through the local Libra TTS API.
 
-Usage:
-    ./api.sh                 # in another terminal
-    venv/bin/python test/generate.py
+The API is the single source of truth: the script pings ``/api/health`` first,
+so a successful run also proves the server is up and the model is loaded.
 
-Writes one WAV per take into this folder plus manifest.json / README.md.
+Usage:
+    venv/bin/python test/generate.py             # every take
+    venv/bin/python test/generate.py 15          # only take number 15
+    venv/bin/python test/generate.py --wait 300  # wait up to 300 s for the model
+
+The API must be running (``./api.sh``). ``python run.py test`` starts it for
+you, renders the takes and stops it again.
 """
 
 from __future__ import annotations
@@ -16,7 +21,10 @@ import time
 import urllib.error
 import urllib.request
 
-API = os.environ.get("LIBRA_API", "http://127.0.0.1:8000")
+API = os.environ.get("LIBRA_API") or "http://{}:{}".format(
+    os.environ.get("LIBRA_API_HOST", "127.0.0.1"),
+    os.environ.get("LIBRA_API_PORT", "8000"),
+)
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # number, slug, voice, style, pace, lang, temperature, text
@@ -51,6 +59,12 @@ SCRIPTS = [
      "Hola, ¿cómo estás? Espero que tengas un día maravilloso."),
     (14, "phonetic-respelling", "bob", "documentary", "", "en", 0.5,
      "The pianist Michael Nye-man composed the score."),
+    (15, "mixed-hindi-english", "aliya", "cheerful", "", "auto", 0.5,
+     "Okay, you won't believe what just happened! <laugh> "
+     "आज सुबह मैंने अपनी पहली नौकरी की चिट्ठी खोली, और मेरे हाथ काँप रहे थे। "
+     "I read it three times, just to be sure. <short pause> "
+     "उन्होंने मुझे चुन लिया, सच में चुन लिया! I'm so happy right now. "
+     "मैं शब्दों में बता ही नहीं सकता।"),
 ]
 
 # Extra takes of #4 to hear the temperature difference.
@@ -58,6 +72,39 @@ VARIANTS = [
     (4, "sarcasm", "jon", "wry", "", "auto", 0.3, "Oh, wonderful. <sigh> Another meeting that could have been an email."),
     (4, "sarcasm", "jon", "wry", "", "auto", 0.8, "Oh, wonderful. <sigh> Another meeting that could have been an email."),
 ]
+
+ALL_TAKES = SCRIPTS + VARIANTS
+
+
+def ping() -> dict | None:
+    """The API's health report, or None when it is not reachable."""
+    try:
+        with urllib.request.urlopen(f"{API}/api/health", timeout=10.0) as response:
+            return json.loads(response.read())
+    except (OSError, ValueError):
+        return None
+
+
+def wait_for_api(timeout: float) -> dict:
+    """Wait until the API reports ``ready``."""
+    deadline = time.monotonic() + timeout
+    last = ""
+    while True:
+        health = ping()
+        if health:
+            state = health.get("state", "?")
+            if state == "ready":
+                return health
+            if state == "error":
+                raise RuntimeError(f"the API failed to load the model: {health.get('message', '')}")
+            last = state
+        elif last:
+            last = "not reachable"
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError(f"the API was not ready within {timeout:.0f} s (last state: {last or 'no answer'})")
+        print(f"  waiting for the API (state: {last or 'starting'})…", flush=True)
+        time.sleep(min(5.0, remaining))
 
 
 def filename(number: int, slug: str, voice: str, style: str, pace: str, temperature: float) -> str:
@@ -93,8 +140,7 @@ def synthesize(number, slug, voice, style, pace, lang, temperature, text) -> dic
     elapsed = time.perf_counter() - started
 
     name = filename(number, slug, voice, style, pace, temperature)
-    path = os.path.join(HERE, name)
-    with open(path, "wb") as handle:
+    with open(os.path.join(HERE, name), "wb") as handle:
         handle.write(audio)
 
     record = {
@@ -121,14 +167,27 @@ def synthesize(number, slug, voice, style, pace, lang, temperature, text) -> dic
     return record
 
 
+def load_existing_manifest() -> list[dict]:
+    path = os.path.join(HERE, "manifest.json")
+    if not os.path.exists(path):
+        return []
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle).get("takes", [])
+    except (OSError, ValueError):
+        return []
+
+
 def write_manifest(records: list[dict]) -> None:
+    records = sorted(records, key=lambda record: (record["number"], record["temperature"]))
     with open(os.path.join(HERE, "manifest.json"), "w", encoding="utf-8") as handle:
         json.dump({"api": API, "takes": records}, handle, indent=2, ensure_ascii=False)
 
     lines = [
         "# Test takes",
         "",
-        f"Generated with `{API}` (Libra TTS, ONNX Runtime). Seed `0`, gap `0.3 s`.",
+        f"Generated through the local API (`{API}/api/synthesize`, Libra TTS on ONNX Runtime). "
+        "Seed `0`, gap `0.3 s`.",
         "Re-create every file with `venv/bin/python test/generate.py`.",
         "",
         "| # | File | Voice | Style | Pace | Lang | Temp | Audio | Gen |",
@@ -148,22 +207,49 @@ def write_manifest(records: list[dict]) -> None:
 
 
 def main() -> int:
-    try:
-        with urllib.request.urlopen(f"{API}/api/health", timeout=10.0) as response:
-            health = json.loads(response.read())
-    except OSError as error:
-        print(f"error: cannot reach the API at {API} ({error}). Start it with ./api.sh", file=sys.stderr)
+    args = sys.argv[1:]
+    only = {int(arg) for arg in args if arg.isdigit()}
+    wait = 0.0
+    if "--wait" in args:
+        index = args.index("--wait")
+        try:
+            wait = float(args[index + 1])
+        except (IndexError, ValueError):
+            print("error: --wait needs a number of seconds", file=sys.stderr)
+            return 1
+
+    health = ping()
+    if health is None:
+        if wait <= 0:
+            print(
+                f"error: no API at {API}. Start it with ./api.sh (or run 'python run.py test').",
+                file=sys.stderr,
+            )
+            return 1
+        health = wait_for_api(wait)
+    elif health.get("state") != "ready":
+        if wait <= 0:
+            print(
+                f"error: the API at {API} is '{health.get('state')}', not 'ready'. "
+                "Wait for it to finish loading, or pass --wait 300.",
+                file=sys.stderr,
+            )
+            return 1
+        health = wait_for_api(wait)
+
+    print(f"API ready ({health.get('backend')}), rendering through {API}/api/synthesize\n", flush=True)
+
+    takes = [take for take in ALL_TAKES if not only or take[0] in only]
+    if not takes:
+        print("nothing to do", file=sys.stderr)
         return 1
-    if health.get("state") != "ready":
-        print(f"error: model is not ready ({health.get('state')}). Try again in a moment.", file=sys.stderr)
-        return 1
-    print(f"API ready ({health.get('backend')}), generating {len(SCRIPTS) + len(VARIANTS)} takes…\n", flush=True)
+    print(f"Rendering {len(takes)} take(s)…\n", flush=True)
 
     records = []
-    for script in SCRIPTS:
-        records.append(synthesize(*script))
-    for variant in VARIANTS:
-        records.append(synthesize(*variant))
+    if only:
+        records = [record for record in load_existing_manifest() if record["number"] not in only]
+    for take in takes:
+        records.append(synthesize(*take))
 
     write_manifest(records)
     total_audio = sum(record["audio_seconds"] for record in records)
@@ -174,4 +260,11 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except (TimeoutError, RuntimeError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        raise SystemExit(1)
+    except urllib.error.URLError as error:
+        print(f"error: the API request failed: {error}", file=sys.stderr)
+        raise SystemExit(1)

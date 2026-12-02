@@ -427,6 +427,8 @@ input[type="range"] {
   line-height: 1.45;
 }
 
+.field-hint.is-warning { color: var(--warn); }
+
 .seed-row { display: flex; gap: 7px; }
 
 .seed-row input[type="number"],

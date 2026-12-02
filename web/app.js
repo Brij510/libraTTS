@@ -33,11 +33,21 @@ const FALLBACK_META = {
   text_limit: 2000,
 };
 
+const MIXED_EXAMPLE =
+  "Okay, you won't believe what just happened! <laugh> आज सुबह मैंने अपनी पहली नौकरी की चिट्ठी खोली, "
+  + "और मेरे हाथ काँप रहे थे। I read it three times, just to be sure. <short pause> "
+  + "उन्होंने मुझे चुन लिया, सच में चुन लिया! I'm so happy right now. मैं शब्दों में बता ही नहीं सकता।";
+
 const EXAMPLES = [
   {
     label: "Warm welcome",
     text: "Hello from Libra. I can read your writing aloud, keep a secret, and switch languages mid-sentence. ¿Qué tal?",
     voice: "nina", style: "warm", pace: "", lang: "auto",
+  },
+  {
+    label: "Code-switch",
+    text: MIXED_EXAMPLE,
+    voice: "aliya", style: "cheerful", pace: "", lang: "auto",
   },
   {
     label: "Whispered secret",
@@ -86,6 +96,7 @@ const el = {
   randomVoice: $("randomVoice"),
   voiceGrid: $("voiceGrid"),
   lang: $("lang"),
+  langHint: $("langHint"),
   styleChips: $("styleChips"),
   paceGroup: $("paceGroup"),
   paceHint: $("paceHint"),
@@ -291,6 +302,14 @@ function buildStyles() {
   }));
 }
 
+function syncLangUI() {
+  const mixed = state.lang !== "auto";
+  el.langHint.textContent = mixed
+    ? "This language is forced on every sentence. To mix languages in one script, switch back to Auto-detect."
+    : "One script can mix languages; auto detects per sentence, each with its own accent.";
+  el.langHint.classList.toggle("is-warning", mixed);
+}
+
 function buildLanguages() {
   const items = [{ code: "auto", name: "Auto-detect each sentence" }, ...state.meta.languages];
   el.lang.replaceChildren(...items.map(({ code, name }) => {
@@ -300,6 +319,7 @@ function buildLanguages() {
     return option;
   }));
   el.lang.value = state.lang;
+  syncLangUI();
 }
 
 function buildTags() {
@@ -383,6 +403,7 @@ function buildExamples() {
       syncVoiceUI();
       syncStyleUI();
       el.lang.value = state.lang;
+      syncLangUI();
       syncPaceUI();
       updateCount();
       savePrefs();
@@ -726,6 +747,19 @@ const VOICE_NOTES = {
   sam: "young, energetic male voice — lively and casual",
 };
 
+const LANGUAGE_SCRIPTS = {
+  en: "Latin letters",
+  zh: "Han characters",
+  ja: "Kana + Han",
+  ko: "Hangul",
+  ru: "Cyrillic",
+  ar: "Arabic script",
+  hi: "Devanagari",
+  pa: "Gurmukhi",
+  bn: "Bengali",
+  ur: "Arabic script (Urdu letters)",
+};
+
 const TAG_NOTES = {
   "<laugh>": "a natural laugh",
   "<chuckle>": "a low, amused chuckle",
@@ -794,7 +828,12 @@ function buildGuideText() {
     const pace = style === "whispering" ? "" : "  · pace: slow | fast";
     return `  - ${style}: ${STYLE_NOTES[style] || style}${pace}`;
   }).join("\n");
-  const langLine = (meta.languages || []).map((item) => `${item.code} ${item.name}`).join(", ");
+  const langLine = (meta.languages || []).map((item) => {
+    const note = LANGUAGE_SCRIPTS[item.code]
+      ? `auto-detected by ${LANGUAGE_SCRIPTS[item.code]}`
+      : "needs an explicit lang (Latin script reads as English)";
+    return `    ${item.code}  ${item.name} — ${note}`;
+  }).join("\n");
   const tagLines = tags.map((tag) => `  - ${tag} — ${TAG_NOTES[tag] || "an inline vocal event"}`).join("\n");
   const payload = currentPayload();
   const apiUrl = `${state.apiBase}/api/synthesize`;
@@ -824,6 +863,41 @@ PACE (only with a style)
 LANGUAGES (lang="auto" by default; one script can mix languages)
 ${langLine || "en zh ja ko de fr es it pt ru ar hi pa bn ur id"}
 
+MIXING LANGUAGES IN ONE SCRIPT — KEEP lang="auto"
+  THE RULE: leave lang="auto" (it is the default). Never set lang="en" for a mixed script.
+  An explicit lang forces every sentence into that language and the foreign parts come out mispronounced.
+
+  THE ACCENT RULE: each language is spoken in its OWN accent.
+  The Hindi sentences are read with Hindi pronunciation, the English sentences with English
+  pronunciation, the Chinese with Mandarin, the Japanese with Japanese - the same voice character,
+  but each language carries its native accent, vowels and rhythm. It is not one accent reading
+  everything, and it is not a translator - the words are spoken exactly as written.
+
+  HOW IT IS ACHIEVED (what the API does with your text)
+  1. The script is split into sentences (on . ! ? ... and on the CJK marks 。！？।).
+  2. Every sentence is counted by script - Devanagari, Han, Kana, Hangul, Cyrillic, Arabic, Bengali, Gurmukhi.
+  3. The sentence is assigned the language of its dominant script; Latin letters = English.
+  4. Consecutive sentences in the same language are merged into one run.
+  5. Each run is synthesized separately - with its own language id, so it gets its own accent -
+     and the runs are joined with the gap (0.3 s by default).
+  => The language switch has to happen BETWEEN sentences. One language per sentence.
+
+  WORKED EXAMPLE (paste as it is; leave lang on "auto")
+    Okay, you won't believe what just happened! <laugh> आज सुबह मैंने अपनी पहली नौकरी की चिट्ठी खोली, और मेरे हाथ काँप रहे थे। I read it three times, just to be sure. <short pause> उन्होंने मुझे चुन लिया, सच में चुन लिया! I'm so happy right now. मैं शब्दों में बता ही नहीं सकता।
+    Detected runs: en -> hi -> en -> hi -> en -> hi
+    Read as: English accent, Hindi accent, English accent, Hindi accent, English accent, Hindi accent.
+
+  RULES FOR CLEAN MIXING
+  - Switch language at a sentence boundary and close the sentence with . ! ? before switching.
+  - Never mix inside one sentence: "आज I got the job." is one sentence and is read as one language - badly.
+  - Keep the punctuation - it is what tells the model where the switch is.
+  - A tag may sit next to a switch: "<short pause> उन्होंने मुझे चुन लिया" is fine, the tag opens the sentence.
+  - CJK (zh/ja) needs no spaces; other scripts get a single space between runs.
+  - Latin-script languages (de/fr/es/it/pt/id) cannot be mixed automatically - send those as their own
+    request with an explicit lang, or keep the Latin parts in English.
+  - Keep the seed fixed while you compare mixes, then change it for variety.
+  - With POST /api/stream every sentence is its own chunk, so each language is audible as soon as it is ready.
+
 INLINE TAGS (drop them into the text where the sound belongs)
 ${tagLines}
 
@@ -833,8 +907,9 @@ RECIPE FOR A GREAT RESULT
 3. Write the text to be read aloud, then sprinkle 0–3 tags at the emotional beats.
 4. Keep temperature ~0.5 (default) for stability; raise toward 0.8 for more expressive reads, lower toward 0.3 for consistency.
 5. Fix the seed when you want to reproduce a take; change it (or randomize) for variety.
-6. If a word is mispronounced, respell it phonetically in the text — there is no phoneme markup beyond the tags.
+6. If a word is mispronounced, respell it phonetically in the text - there is no phoneme markup beyond the tags.
 7. If speech runs long or rambles, add a full stop and lower temperature; if it clips, raise max chars or split the script.
+8. Mixing languages? Keep lang="auto", switch language only at sentence boundaries, and let each language carry its own accent.
 
 CURRENT SELECTION
   voice=${payload.voice}  lang=${payload.lang}  style=${payload.style || "(none)"}  pace=${payload.pace || "(natural)"}  seed=${payload.seed}  temperature=${payload.temperature}  gap=${payload.gap}
@@ -985,6 +1060,7 @@ function wireEvents() {
 
   el.lang.addEventListener("change", () => {
     state.lang = el.lang.value;
+    syncLangUI();
     savePrefs();
   });
 
