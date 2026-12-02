@@ -1,13 +1,13 @@
 # Test takes
 
-Generated through the local API (`http://127.0.0.1:8000/api/synthesize`, Libra TTS on ONNX Runtime). Seed `0`, gap `0.3 s`.
+Generated through the local API (`http://127.0.0.1:8010/api/synthesize`, Libra TTS on ONNX Runtime). Seed `0`, gap `0.3 s`.
 Re-create every file with `venv/bin/python test/generate.py`.
 
 | # | File | Voice | Style | Pace | Lang | Temp | Audio | Gen |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `01-bedtime-story_nina_warm_slow.wav` | nina | warm | slow | auto | 0.5 | 13.68 s | 56.06 s |
 | 2 | `02-scared_sofia_frightened.wav` | sofia | frightened | natural | auto | 0.5 | 7.76 s | 29.5 s |
-| 3 | `03-hype_sam_excited_fast.wav` | sam | excited | fast | auto | 0.5 | 4.4 s | 18.87 s |
+| 3 | `03-hype_sam_excited_fast.wav` | sam | excited | fast | auto | 0.5 | 4.4 s | 19.45 s |
 | 4 | `04-sarcasm_jon_wry_temp0_3.wav` | jon | wry | natural | auto | 0.3 | 5.52 s | 19.45 s |
 | 4 | `04-sarcasm_jon_wry.wav` | jon | wry | natural | auto | 0.5 | 5.2 s | 21.45 s |
 | 4 | `04-sarcasm_jon_wry_temp0_8.wav` | jon | wry | natural | auto | 0.8 | 4.96 s | 17.86 s |

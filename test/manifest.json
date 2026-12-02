@@ -1,5 +1,5 @@
 {
-  "api": "http://127.0.0.1:8000",
+  "api": "http://127.0.0.1:8010",
   "takes": [
     {
       "file": "01-bedtime-story_nina_warm_slow.wav",
@@ -45,8 +45,8 @@
       "seed": 0,
       "text": "We did it! <laugh> The model is live, and it sounds incredible!",
       "audio_seconds": 4.4,
-      "generation_seconds": 18.87,
-      "wall_seconds": 18.87,
+      "generation_seconds": 19.45,
+      "wall_seconds": 21.56,
       "bytes": 211244
     },
     {

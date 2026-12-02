@@ -103,6 +103,22 @@ Hugging Face Hub into `~/.cache/huggingface/hub`. Loading takes roughly 30–60 
 on a 4-core CPU. The web page polls the API while this happens and enables the
 **Generate speech** button when the model is ready.
 
+### Keep the servers running in the background (optional)
+
+On Linux with systemd you can run both as user services, so they start with
+your session and restart themselves if they crash:
+
+```bash
+mkdir -p ~/.config/systemd/user
+# unit files: ExecStart=<repo>/venv/bin/python <repo>/run.py api  (and ... web)
+systemctl --user daemon-reload
+systemctl --user enable --now libra-api libra-web
+systemctl --user status libra-api libra-web
+```
+
+Stop them with `systemctl --user stop libra-api libra-web`, or just kill the
+processes: `pkill -f "run.py api"` and `pkill -f "run.py web"`.
+
 ## Using the web UI
 
 - Pick one of the eight voices, a language (or leave it on auto-detect), and a style.
