@@ -1,0 +1,4 @@
+*.wav binary
+*.onnx binary
+*.safetensors binary
+*.zip binary
