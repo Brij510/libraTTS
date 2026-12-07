@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="File transcription with the fast local Whisper small API. Audio stays on your machine.">
+  <title>Whisper STT · Fast File Transcription</title>
+  <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iOCIgZmlsbD0iIzIxMjIxZCIvPjxwYXRoIGQ9Ik04IDE3djJtNCAxVjEybTUgMTB2LTZtNSAzdjltNSAydi0xMiIgc3Ryb2tlPSIjOWNjYWJhIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+">
+  <link rel="stylesheet" href="file.css">
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <a class="brand" href="./" aria-label="Whisper STT local transcription home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="32" height="32" fill="none">
+          <circle cx="16" cy="16" r="14.5" stroke="currentColor" stroke-opacity=".22"/>
+          <path d="M8 18v-2M11 21v-8M14 19v-4M17 22V10M20 19v-4M23 21v-8M26 18v-2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="brand-text">Whisper <span>STT</span></span>
+      <span class="brand-tag">accurate · local</span>
+    </a>
+
+    <div class="header-actions">
+      <span id="statusPill" class="status-pill is-loading" role="status" aria-live="polite">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="statusText">Connecting…</span>
+      </span>
+      <button id="retryBtn" class="ghost-button" type="button" hidden>Retry</button>
+      <a id="apiDocs" class="ghost-link" href="#" target="_blank" rel="noreferrer">API docs ↗</a>
+      <a class="ghost-link" href="./">Live console</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="eyebrow"><span class="eyebrow-mark" aria-hidden="true"></span> Runs offline · audio never leaves this machine</p>
+      <h1>Every word,<br><em>carefully.</em></h1>
+      <p class="hero-copy">
+        A fast file studio around <strong>Whisper small</strong>. Drop in a
+        recording when you do not need the live microphone, or use this on a
+        machine where the smaller model is the better fit.
+      </p>
+      <div class="hero-specs" aria-label="Model facts">
+        <div class="spec"><span class="spec-label">Model</span><span class="spec-value">244M · fast</span></div>
+        <div class="spec"><span class="spec-label">Languages</span><span class="spec-value">99 · auto-detected</span></div>
+        <div class="spec"><span class="spec-label">Output</span><span class="spec-value">Text · SRT · JSON</span></div>
+      </div>
+    </section>
+
+    <form id="sttForm" class="workspace" novalidate>
+      <section class="card input-card" aria-labelledby="audioTitle">
+        <div class="card-head">
+          <h2 id="audioTitle">Audio</h2>
+          <span id="fileMeta" class="counter">No file selected</span>
+        </div>
+
+        <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Choose an audio file, or drop one here">
+          <input id="fileInput" class="sr-only" type="file"
+            accept="audio/*,.wav,.flac,.ogg,.oga,.opus,.mp3,.m4a,.aac,.wma,.aiff,.aif,.caf,.webm,.mp4,.m4b,.amr,.3gp">
+          <span class="drop-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none">
+              <path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M4.5 14.5v3A2.5 2.5 0 007 20h10a2.5 2.5 0 002.5-2.5v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <p class="drop-title">Drop an audio file here</p>
+          <p class="drop-sub">or <span class="drop-link">browse files</span> · WAV, FLAC, OGG, MP3, M4A and more</p>
+        </div>
+
+        <div id="fileCard" class="file-card" hidden>
+          <span class="file-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none">
+              <path d="M9 18V6l9-2v12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="6.5" cy="18" r="2.5" stroke="currentColor" stroke-width="1.7"/>
+              <circle cx="15.5" cy="16" r="2.5" stroke="currentColor" stroke-width="1.7"/>
+            </svg>
+          </span>
+          <div class="file-detail">
+            <p id="fileName" class="file-name">audio.wav</p>
+            <span id="fileInfo" class="file-info">—</span>
+          </div>
+          <button id="clearFile" class="icon-button" type="button" title="Remove file" aria-label="Remove selected file">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" aria-hidden="true">
+              <path d="M7 7l10 10M17 7L7 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+
+        <audio id="preview" controls preload="metadata" aria-label="Selected audio preview" hidden></audio>
+
+        <p id="fileHint" class="field-hint file-hint" aria-live="polite">
+          Nothing is uploaded until you press Transcribe.
+        </p>
+
+        <div class="settings">
+          <div class="field field-wide">
+            <label for="language">Language</label>
+            <div class="select-wrap">
+              <select id="language">
+                <option value="auto">Auto-detect</option>
+              </select>
+              <svg class="select-chevron" viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M5 8l5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <p class="field-hint" id="languageHint">Whisper identifies the spoken language from the audio.</p>
+          </div>
+
+          <div class="field">
+            <span class="label" id="taskLabel">Task</span>
+            <div id="taskGroup" class="segmented" role="group" aria-labelledby="taskLabel">
+              <button type="button" data-task="transcribe" class="is-active" aria-pressed="true">Transcribe</button>
+              <button type="button" data-task="translate" aria-pressed="false">Translate</button>
+            </div>
+            <p class="field-hint" id="taskHint">Write down what is said, in the spoken language.</p>
+          </div>
+
+          <div class="field">
+            <span class="label" id="timestampsLabel">Timestamps</span>
+            <div id="timestampsGroup" class="segmented segmented-three" role="group" aria-labelledby="timestampsLabel">
+              <button type="button" data-timestamps="none" class="is-active" aria-pressed="true">None</button>
+              <button type="button" data-timestamps="sentence" aria-pressed="false">Sentence</button>
+              <button type="button" data-timestamps="word" aria-pressed="false">Word</button>
+            </div>
+            <p class="field-hint" id="timestampsHint">Plain text only. Sentence timing also enables SRT export.</p>
+          </div>
+
+          <div class="field field-wide">
+            <p class="field-hint">Long files are decoded in 30-second windows. Uploads are limited by the API configuration.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="card run-card" aria-labelledby="runTitle">
+        <div class="card-head">
+          <h2 id="runTitle">Run</h2>
+          <span id="runState" class="counter">idle</span>
+        </div>
+
+        <div class="readout" aria-label="Runtime information">
+          <div class="readout-row">
+            <span class="readout-label">Model</span>
+            <span id="modelLabel" class="readout-value">whisper-small</span>
+          </div>
+          <div class="readout-row">
+            <span class="readout-label">Compute</span>
+            <span id="deviceLabel" class="readout-value">checking…</span>
+          </div>
+          <div class="readout-row">
+            <span class="readout-label">Strategy</span>
+            <span class="readout-value">fast model · one at a time</span>
+          </div>
+        </div>
+
+        <div class="scale" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+
+        <button id="transcribeBtn" class="primary" type="submit" disabled>
+          <span class="btn-label">Transcribe audio</span>
+          <span class="btn-spinner" aria-hidden="true"></span>
+          <kbd>Ctrl ↵</kbd>
+        </button>
+
+        <div id="progress" class="progress" hidden aria-live="polite">
+          <div class="progress-track"><div id="progressBar" class="progress-bar"></div></div>
+          <div class="progress-meta">
+            <span id="progressText">Uploading…</span>
+            <span id="progressPct" class="progress-pct">0%</span>
+          </div>
+        </div>
+
+        <p id="runHint" class="hint" aria-live="polite">Waiting for the model…</p>
+
+        <div class="run-note">
+          <strong>Fast file mode.</strong> This page uses the smaller Whisper
+          model for quicker results. For maximum accuracy, use the slow STT
+          studio.
+        </div>
+
+        <div id="errorBox" class="error-box" role="alert" hidden>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M12 7.5v5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="12" cy="16.5" r="1" fill="currentColor"/>
+          </svg>
+          <p id="errorText"></p>
+        </div>
+      </section>
+    </form>
+
+    <section class="card result-card" id="resultCard" aria-labelledby="resultTitle">
+      <div class="card-head">
+        <h2 id="resultTitle">Transcript</h2>
+        <div id="resultActions" class="result-actions" hidden>
+          <button id="copyBtn" class="ghost-button" type="button">Copy</button>
+          <span class="action-divider" aria-hidden="true"></span>
+          <button class="ghost-button" type="button" data-download="txt" title="Download plain text">.txt</button>
+          <button class="ghost-button" type="button" data-download="json" title="Download full JSON">.json</button>
+          <button id="srtBtn" class="ghost-button" type="button" data-download="srt" title="Download subtitles" hidden>.srt</button>
+        </div>
+      </div>
+
+      <div id="resultEmpty" class="result-empty">
+        <div class="calibration" aria-hidden="true">
+          <span class="calibration-h"></span>
+          <span class="calibration-v"></span>
+          <span class="calibration-ring"></span>
+        </div>
+        <p>Nothing transcribed yet.</p>
+        <span>Select an audio file and press <strong>Transcribe audio</strong>.</span>
+      </div>
+
+      <div id="resultWrap" hidden>
+        <div class="result-meta">
+          <span id="langBadge" class="badge">Unknown</span>
+          <span id="resultMetaText" class="result-meta-text"></span>
+        </div>
+        <div id="transcriptText" class="transcript" tabindex="0" aria-label="Transcript"></div>
+        <div id="segmentsWrap" class="segments-wrap" hidden>
+          <div class="segments-head">
+            <h3>Timed segments</h3>
+            <span id="segmentCount" class="counter"></span>
+          </div>
+          <ol id="segmentsList" class="segments-list"></ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="method" aria-labelledby="methodTitle">
+      <div class="method-head">
+        <h2 id="methodTitle">How this studio listens</h2>
+        <p>Three deliberate choices, in exchange for patience.</p>
+      </div>
+      <div class="method-grid">
+        <article class="method-item">
+          <span class="method-num">01</span>
+          <h3>Long-form first</h3>
+          <p>Audio is decoded locally, mixed to mono, and resampled to 16 kHz. Long files are read in overlapping windows without a system ffmpeg install.</p>
+        </article>
+        <article class="method-item">
+          <span class="method-num">02</span>
+          <h3>Guarded decoding</h3>
+          <p>Greedy decoding with temperature fallback and repetition guards keeps quiet passages and noisy rooms from turning into invented text.</p>
+        </article>
+        <article class="method-item">
+          <span class="method-num">03</span>
+          <h3>Visible timing</h3>
+          <p>Ask for sentence or word timestamps and inspect each segment against the source; export the result as SRT, plain text, or the full JSON record.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      Whisper STT ·
+      <span id="modelFooter">whisper-small</span> ·
+      <span id="apiBaseLabel">http://127.0.0.1:8001</span>
+      <button id="apiConfig" class="api-config-button" type="button">
+        <svg class="api-config-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+          <path d="M2 5h4.2M9.4 5H14M2 11h2.2M7.4 11H14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <circle cx="7.8" cy="5" r="1.7" stroke="currentColor" stroke-width="1.5"/>
+          <circle cx="5.8" cy="11" r="1.7" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+        Change API
+      </button>
+    </p>
+    <p class="footer-note">Audio is decoded and transcribed on this machine. Nothing is sent anywhere else.</p>
+  </footer>
+
+  <dialog id="apiDialog" class="api-dialog" aria-labelledby="apiDialogTitle">
+    <form id="apiForm" novalidate>
+      <div class="api-dialog-head">
+        <div>
+          <h2 id="apiDialogTitle">Backend API</h2>
+          <p>Point this page at the machine running Whisper.</p>
+        </div>
+        <button id="apiClose" class="api-icon-button" type="button" aria-label="Close API settings">✕</button>
+      </div>
+
+      <label for="apiInput">API base URL</label>
+      <input id="apiInput" type="url" inputmode="url" autocomplete="url" spellcheck="false"
+        placeholder="http://192.168.1.20:8001" aria-describedby="apiHint">
+      <p id="apiHint" class="api-hint">
+        Example: <code>http://192.168.1.20:8001</code>. A reverse-proxy path is also supported.
+      </p>
+      <p id="apiStatus" class="api-status" role="status" hidden></p>
+
+      <div class="api-actions">
+        <button id="useLocalApi" class="api-ghost-button" type="button">Use local default</button>
+        <button id="testApi" class="api-ghost-button" type="button">Test</button>
+        <button id="saveApi" class="api-primary-button" type="submit">Save and connect</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="file.js"></script>
+</body>
+</html>

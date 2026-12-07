@@ -3,5 +3,7 @@ __pycache__/
 *.py[cod]
 .DS_Store
 *.log
-*.wav.tmp
 outputs/
+*.tmp
+*.partial.wav
+*.wav.tmp

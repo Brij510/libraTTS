@@ -1,0 +1,21 @@
+# Core model/runtime.  Transformers is pinned below 5.0 because the Whisper
+# pipeline API used here (and the openai/whisper-small model card examples)
+# targets the 4.x pipeline.
+torch>=2.1
+transformers>=4.45,<5
+accelerate>=0.26
+
+# API and WebSocket transport
+fastapi>=0.110
+uvicorn>=0.27
+websockets>=12
+python-multipart>=0.0.9
+
+# Audio decoding / resampling
+soundfile>=0.12
+scipy>=1.10
+numpy>=1.24
+av>=12
+
+# Model download helper used by setup.sh / setup.bat
+huggingface-hub>=0.23

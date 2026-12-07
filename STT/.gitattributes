@@ -1,0 +1,7 @@
+*.bat text eol=crlf
+*.sh text eol=lf
+*.wav binary
+*.onnx binary
+*.safetensors binary
+*.bin binary
+*.zip binary

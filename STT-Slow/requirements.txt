@@ -1,0 +1,15 @@
+# Accurate local speech-to-text with Whisper large-v3-turbo.
+# PyTorch is intentionally unpinned; install the wheel that matches your CUDA
+# or CPU platform if you need a specific build.
+torch>=2.2
+transformers>=4.45,<5
+accelerate>=0.34
+fastapi>=0.110
+uvicorn>=0.29
+websockets>=12
+python-multipart>=0.0.9
+soundfile>=0.12
+scipy>=1.11
+numpy>=1.24
+av>=12
+huggingface-hub>=0.24
