@@ -35,12 +35,12 @@ const FALLBACK_LANGUAGES = [
 
 const FALLBACK_META = {
   model: "openai/whisper-small",
-  parameters: "809M",
+  parameters: "244M",
   languages: FALLBACK_LANGUAGES,
   tasks: ["transcribe", "translate"],
   timestamp_modes: ["none", "sentence"],
   sample_rate: 16000,
-  max_upload_mb: 200,
+  max_upload_mb: 50,
   chunk_length: 30,
   device: "auto",
   dtype: "auto",
@@ -506,7 +506,7 @@ function selectFile(file) {
     setFileHint("That file is empty.", true);
     return;
   }
-  const limitMb = Number(state.meta.max_upload_mb) || 200;
+  const limitMb = Number(state.meta.max_upload_mb) || 50;
   if (file.size > limitMb * 1024 * 1024) {
     setFileHint(`That file is larger than the ${limitMb} MB upload limit.`, true);
     return;

@@ -21,7 +21,7 @@
         </svg>
       </span>
       <span class="brand-text">Whisper <span>STT</span></span>
-      <span class="brand-tag">accurate · local</span>
+      <span class="brand-tag">fast · local</span>
     </a>
 
     <div class="header-actions">
@@ -36,20 +36,7 @@
   </header>
 
   <main>
-    <section class="hero">
-      <p class="eyebrow"><span class="eyebrow-mark" aria-hidden="true"></span> Runs offline · audio never leaves this machine</p>
-      <h1>Every word,<br><em>carefully.</em></h1>
-      <p class="hero-copy">
-        A fast file studio around <strong>Whisper small</strong>. Drop in a
-        recording when you do not need the live microphone, or use this on a
-        machine where the smaller model is the better fit.
-      </p>
-      <div class="hero-specs" aria-label="Model facts">
-        <div class="spec"><span class="spec-label">Model</span><span class="spec-value">244M · fast</span></div>
-        <div class="spec"><span class="spec-label">Languages</span><span class="spec-value">99 · auto-detected</span></div>
-        <div class="spec"><span class="spec-label">Output</span><span class="spec-value">Text · SRT · JSON</span></div>
-      </div>
-    </section>
+    <h1 class="sr-only">Whisper STT fast file transcription</h1>
 
     <form id="sttForm" class="workspace" novalidate>
       <section class="card input-card" aria-labelledby="audioTitle">
@@ -228,30 +215,6 @@
           </div>
           <ol id="segmentsList" class="segments-list"></ol>
         </div>
-      </div>
-    </section>
-
-    <section class="method" aria-labelledby="methodTitle">
-      <div class="method-head">
-        <h2 id="methodTitle">How this studio listens</h2>
-        <p>Three deliberate choices, in exchange for patience.</p>
-      </div>
-      <div class="method-grid">
-        <article class="method-item">
-          <span class="method-num">01</span>
-          <h3>Long-form first</h3>
-          <p>Audio is decoded locally, mixed to mono, and resampled to 16 kHz. Long files are read in overlapping windows without a system ffmpeg install.</p>
-        </article>
-        <article class="method-item">
-          <span class="method-num">02</span>
-          <h3>Guarded decoding</h3>
-          <p>Greedy decoding with temperature fallback and repetition guards keeps quiet passages and noisy rooms from turning into invented text.</p>
-        </article>
-        <article class="method-item">
-          <span class="method-num">03</span>
-          <h3>Visible timing</h3>
-          <p>Ask for sentence or word timestamps and inspect each segment against the source; export the result as SRT, plain text, or the full JSON record.</p>
-        </article>
       </div>
     </section>
   </main>

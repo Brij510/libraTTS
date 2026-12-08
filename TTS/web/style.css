@@ -1013,7 +1013,6 @@ audio {
   .workspace { grid-template-columns: 1fr; }
   .advanced-grid { grid-template-columns: 1fr 1fr; }
   .seed-field { grid-column: span 2; max-width: 220px; }
-  .hero { padding-top: 36px; }
 }
 
 @media (max-width: 640px) {
@@ -1025,8 +1024,6 @@ audio {
   .brand-tag { display: none; }
   .header-actions { width: 100%; justify-content: space-between; }
 
-  .hero { padding: 26px 0 26px; }
-  .hero h1 { font-size: clamp(2rem, 10vw, 2.7rem); }
   .card { padding: 18px; border-radius: 15px; }
   textarea { min-height: 180px; padding: 14px; }
   .advanced-grid { grid-template-columns: 1fr; }

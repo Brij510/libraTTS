@@ -202,8 +202,7 @@ main {
   margin-bottom: 16px;
 }
 
-.card-head h2,
-.method-head h2 {
+.card-head h2 {
   margin: 0;
   color: var(--muted);
   font-family: var(--mono);
@@ -935,9 +934,6 @@ button.segment:focus-visible { outline-offset: -2px; }
 
 @media (max-width: 960px) {
   .workspace { grid-template-columns: 1fr; }
-  .hero { padding-top: 42px; }
-  .method-grid { grid-template-columns: 1fr; gap: 10px; }
-  .method-item { padding: 15px 16px; }
 }
 
 @media (max-width: 680px) {
@@ -949,13 +945,6 @@ button.segment:focus-visible { outline-offset: -2px; }
   .brand-tag { display: none; }
   .header-actions { width: 100%; justify-content: space-between; }
 
-  .hero { padding: 30px 0 28px; }
-  .hero h1 { font-size: clamp(2.2rem, 11vw, 3rem); }
-  .hero-copy { font-size: 14.5px; }
-  .hero-specs { gap: 12px 0; margin-top: 24px; }
-  .spec { padding: 0 16px; }
-  .spec-value { font-size: 10.5px; }
-
   .card { padding: 18px; border-radius: 14px; }
   .settings { grid-template-columns: 1fr; gap: 16px; }
   .field-wide { grid-column: auto; }
@@ -964,12 +953,10 @@ button.segment:focus-visible { outline-offset: -2px; }
   .result-actions { width: 100%; justify-content: flex-start; }
   .transcript { padding: 15px 16px; font-size: 15.5px; }
   .segment { grid-template-columns: 76px minmax(0, 1fr); }
-  .method-head { flex-direction: column; gap: 4px; }
   .primary kbd { display: none; }
 }
 
 @media (max-width: 420px) {
-  .spec { padding: 0 11px; }
   .segmented-three button { font-size: 9px; }
 }
 

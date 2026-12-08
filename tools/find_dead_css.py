@@ -5,6 +5,11 @@ or tag that the page no longer contains. Ancestor compounds must also still
 name classes/ids that exist. State classes (`is-loading`, `is-active`, ...)
 applied from JavaScript count as existing.
 
+Rules nested inside conditional group rules (`@media`, `@supports`, ...) are
+checked too, so a rule left behind in a responsive block is still reported.
+A rule whose selector list is only partly dead is reported as such, naming
+the selector parts that can never match.
+
 Usage:
     python tools/find_dead_css.py
 """
@@ -32,7 +37,7 @@ HTML_TAG_RE = re.compile(r"""<\s*([A-Za-z][\w-]*)""")
 JS_CLASSLIST_RE = re.compile(r"""classList\.(?:add|remove|toggle|contains)\(\s*["'`]([^"'`]+)["'`]""")
 JS_QUERY_RE = re.compile(r"""querySelector(?:All)?\(\s*["']([^"']+)["']""")
 JS_LITERAL_RE = re.compile(r"""["'][^"']*\.([A-Za-z][\w-]*)[^"']*["']""")
-JS_CLASSNAME_RE = re.compile(r"""className\s*=\s*["']([^"']+)["']""")
+JS_CLASSNAME_RE = re.compile(r"""className\s*=\s*["']([^"']*)["']""")
 JS_GETID_RE = re.compile(r"""getElementById\(\s*["']([^"']+)["']""")
 JS_DOLLAR_RE = re.compile(r"""\$\(\s*["']([^"']+)["']""")
 JS_STATE_RE = re.compile(r"""["'`]\s*(is-[a-z0-9-]+)""")
@@ -42,32 +47,55 @@ JS_CREATE_RE = re.compile(r"""createElement\(\s*["']([A-Za-z][\w-]*)["']""")
 SIMPLE_RE = re.compile(r"""(?<![\w#.-])([#.]?)([A-Za-z][\w-]*)""")
 COMPOUND_SPLIT_RE = re.compile(r"\s*[>+~]\s*|\s+")
 
+# At-rules whose body contains ordinary style rules.
+GROUP_AT_RULES = {"media", "supports", "container", "layer", "scope"}
 
-def css_rules(css: str) -> list[tuple[int, str]]:
-    """Return (line, selector) for each top-level rule, comments removed."""
-    css = COMMENT_RE.sub(" ", css)
-    rules: list[tuple[int, str]] = []
-    i = 0
-    n = len(css)
+
+def _match_brace(css: str, start: int, end: int) -> int:
+    """Return the index of the `}` closing the `{` at `start`."""
     depth = 0
-    sel_start = 0
-    block_start = 0
-    while i < n:
-        ch = css[i]
-        if ch == "{":
-            if depth == 0:
-                sel_start, block_start = sel_start, i
+    i = start
+    while i < end:
+        if css[i] == "{":
             depth += 1
-        elif ch == "}":
+        elif css[i] == "}":
             depth -= 1
             if depth == 0:
-                selector = css[sel_start:block_start].strip()
-                rules.append((css.count("\n", 0, sel_start) + 1, selector))
-                sel_start = i + 1
-            elif depth < 0:
-                depth = 0
+                return i
         i += 1
+    return end
+
+
+def css_rules(css: str) -> list[tuple[int, str]]:
+    """Return (line, selector) for each leaf style rule, comments removed.
+
+    Rules inside `@media` / `@supports` / ... are included; the at-rule
+    itself is not, so every returned selector is a real style rule.
+    """
+    css = COMMENT_RE.sub(" ", css)
+    rules: list[tuple[int, str]] = []
+    _collect_rules(css, 0, len(css), rules)
     return rules
+
+
+def _collect_rules(css: str, start: int, end: int, rules: list[tuple[int, str]]) -> None:
+    i = start
+    sel_start = start
+    while i < end:
+        ch = css[i]
+        if ch == "{":
+            selector = css[sel_start:i].strip()
+            block_end = _match_brace(css, i, end)
+            if selector.startswith("@"):
+                name = re.match(r"@([A-Za-z-]+)", selector)
+                if name and name.group(1).lower() in GROUP_AT_RULES:
+                    _collect_rules(css, i + 1, block_end, rules)
+            else:
+                rules.append((css.count("\n", 0, sel_start) + 1, selector))
+            i = block_end + 1
+            sel_start = i
+            continue
+        i += 1
 
 
 def page_tokens(html: str, js: str) -> tuple[set[str], set[str], set[str]]:
@@ -109,30 +137,42 @@ def compound_parts(compound: str) -> tuple[list[str], list[str], list[str]]:
     return tags, ids, classes
 
 
-def selector_is_live(selector: str, tags: set[str], ids: set[str], classes: set[str]) -> bool:
-    """True when at least one comma-separated selector can match the page."""
-    for part in selector.split(","):
-        part = part.strip()
-        if not part:
+def selector_part_is_live(part: str, tags: set[str], ids: set[str], classes: set[str]) -> bool:
+    """True when one comma-separated selector can match the page."""
+    part = part.strip()
+    if not part:
+        return False
+    compounds = [c for c in COMPOUND_SPLIT_RE.split(part) if c]
+    if not compounds:
+        return False
+    for compound in compounds:
+        ctags, cids, cclasses = compound_parts(compound)
+        if any(t not in tags for t in ctags):
+            return False
+        if any(i not in ids for i in cids):
+            return False
+        if any(c not in classes for c in cclasses):
+            return False
+    return True
+
+
+def split_selector(selector: str) -> list[str]:
+    """Split a selector list on commas that are not inside brackets or parens."""
+    parts: list[str] = []
+    depth = 0
+    current: list[str] = []
+    for ch in selector:
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append("".join(current))
+            current = []
             continue
-        compounds = [c for c in COMPOUND_SPLIT_RE.split(part) if c]
-        if not compounds:
-            continue
-        ok = True
-        for compound in compounds:
-            ctags, cids, cclasses = compound_parts(compound)
-            if any(t not in tags for t in ctags):
-                ok = False
-                break
-            if any(i not in ids for i in cids):
-                ok = False
-                break
-            if any(c not in classes for c in cclasses):
-                ok = False
-                break
-        if ok:
-            return True
-    return False
+        current.append(ch)
+    parts.append("".join(current))
+    return [p.strip() for p in parts if p.strip()]
 
 
 def main() -> int:
@@ -145,18 +185,30 @@ def main() -> int:
         tags, ids, classes = page_tokens(html, js)
 
         dead: list[tuple[int, str]] = []
+        partial: list[tuple[int, str, list[str]]] = []
         for line, selector in css_rules(css):
-            if not selector or selector.startswith("@"):
+            parts = split_selector(selector)
+            if not parts:
                 continue
-            if not selector_is_live(selector, tags, ids, classes):
+            live = [p for p in parts if selector_part_is_live(p, tags, ids, classes)]
+            if not live:
                 dead.append((line, selector))
+            elif len(live) < len(parts):
+                dead_parts = [p for p in parts if p not in live]
+                partial.append((line, selector, dead_parts))
 
         print(f"\n=== {folder}/{sheet}  (page: {page}) ===")
-        if dead:
-            total += len(dead)
-            print("-- dead rules --")
-            for line, selector in dead:
-                print(f"    {line}: {selector}")
+        if dead or partial:
+            total += len(dead) + len(partial)
+            if dead:
+                print("-- dead rules --")
+                for line, selector in dead:
+                    print(f"    {line}: {selector}")
+            if partial:
+                print("-- partly dead rules (remove the dead selector part) --")
+                for line, selector, dead_parts in partial:
+                    joined = ", ".join(dead_parts)
+                    print(f"    {line}: {selector}   -> dead: {joined}")
         else:
             print("-- no dead rules --")
     print(f"\ntotal dead rules: {total}")
